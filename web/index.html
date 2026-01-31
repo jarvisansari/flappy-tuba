@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Flappy Tuba</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f1f3f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: manipulation;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            aspect-ratio: 9/16;
+        }
+        
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 8px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+        }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        #score {
+            font-size: 56px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+            margin-top: 40px;
+            letter-spacing: 4px;
+        }
+        
+        #starCount {
+            font-size: 24px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 2px 2px 0 #000;
+            margin-top: 5px;
+        }
+        
+        #timer {
+            font-size: 32px;
+            font-weight: bold;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 0 #000;
+            margin-top: 10px;
+        }
+        
+        #timer.warning {
+            color: #ff0000;
+            animation: pulse 0.5s infinite;
+        }
+        
+        #goalDisplay {
+            font-size: 16px;
+            color: #aaddff;
+            text-shadow: 1px 1px 0 #000;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+        
+        #levelDisplay {
+            font-size: 20px;
+            font-weight: bold;
+            color: #aaddff;
+            text-shadow: 2px 2px 0 #000;
+            margin-top: 5px;
+        }
+        
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: white;
+            width: 90%;
+        }
+        
+        #message h1 {
+            font-size: 32px;
+            margin-bottom: 15px;
+            color: #fff;
+            text-shadow: 3px 3px 0 #000;
+        }
+        
+        #message p {
+            font-size: 18px;
+            opacity: 0.9;
+            animation: pulse 1.5s infinite;
+            text-shadow: 2px 2px 0 #000;
+        }
+        
+        #modeSelect {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+            pointer-events: auto;
+        }
+        
+        .mode-btn {
+            background: #3a3a5a;
+            border: 4px solid #2a2a40;
+            border-bottom-width: 6px;
+            color: white;
+            padding: 14px 24px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            text-shadow: 2px 2px 0 #000;
+            transition: transform 0.1s, background 0.1s;
+        }
+        
+        .mode-btn:hover {
+            transform: translateY(-2px);
+            background: #4a4a6a;
+        }
+        
+        .mode-btn:active {
+            transform: translateY(2px);
+            border-bottom-width: 4px;
+        }
+        
+        #gameOver { display: none; }
+        #gameOver h1 { color: #ff6b6b; }
+        #victory h1 { color: #4ade80; }
+        #highScore { font-size: 18px; color: #ffd700; margin-top: 15px; text-shadow: 2px 2px 0 #000; }
+        #finalScore { font-size: 48px; color: #fff; margin: 10px 0; text-shadow: 3px 3px 0 #000; }
+        #finalTime { font-size: 36px; color: #ffd700; margin: 10px 0; text-shadow: 2px 2px 0 #000; }
+        #bestTime { font-size: 18px; color: #4ade80; margin-top: 10px; text-shadow: 1px 1px 0 #000; }
+        #newRecord { font-size: 22px; color: #ff6b6b; margin-top: 10px; animation: pulse 0.5s infinite; text-shadow: 2px 2px 0 #000; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.9; }
+            50% { opacity: 0.5; }
+        }
+        
+        .score-pop {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #4ade80;
+            text-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+            animation: scorePop 0.5s ease-out forwards;
+        }
+        
+        @keyframes scorePop {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(1.5); }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui">
+            <div id="score">0</div>
+            <div id="starCount">★ 0</div>
+            <div id="timer">0:30</div>
+            <div id="levelDisplay">Level 1</div>
+            <div id="goalDisplay">Stars: 0/3 | Gates: 0/5</div>
+            <div id="message">
+                <div id="startScreen">
+                    <h1>FLAPPY TUBA</h1>
+                    <div id="modeSelect">
+                        <button class="mode-btn" onclick="startGame(1)">Start Level 1</button>
+                    </div>
+                </div>
+                <div id="gameOver">
+                    <h1>GAME OVER</h1>
+                    <div id="finalScore">0</div>
+                    <div id="highScore">Best: 0</div>
+                    <p>Tap to Restart</p>
+                </div>
+                <div id="victory" style="display:none;">
+                    <h1>COMPLETED!</h1>
+                    <div id="finalTime">0:00.00</div>
+                    <div id="bestTime">Best: --</div>
+                    <div id="newRecord" style="display:none;">NEW RECORD!</div>
+                    <p>Tap to Play Again</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        const starCountDisplay = document.getElementById('starCount');
+        const timerDisplay = document.getElementById('timer');
+        const levelDisplay = document.getElementById('levelDisplay');
+        const goalDisplay = document.getElementById('goalDisplay');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOver');
+        const victoryScreen = document.getElementById('victory');
+        const highScoreDisplay = document.getElementById('highScore');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        const finalTimeDisplay = document.getElementById('finalTime');
+        const bestTimeDisplay = document.getElementById('bestTime');
+        const newRecordDisplay = document.getElementById('newRecord');
+        const gameContainer = document.getElementById('gameContainer');
+
+        const PIXEL = 4;
+
+        let audioCtx = null;
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            if (type === 'score') {
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(1100, audioCtx.currentTime + 0.1);
+                osc.type = 'square';
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.2);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'jump') {
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(500, audioCtx.currentTime + 0.1);
+                osc.type = 'square';
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'hit') {
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+                osc.type = 'square';
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.2);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'victory') {
+                const notes = [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.15);
+                    o.type = 'square';
+                    g.gain.setValueAtTime(0.15, audioCtx.currentTime + i * 0.15);
+                    g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + i * 0.15 + 0.2);
+                    o.start(audioCtx.currentTime + i * 0.15);
+                    o.stop(audioCtx.currentTime + i * 0.15 + 0.2);
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            canvas.width = gameContainer.clientWidth * window.devicePixelRatio;
+            canvas.height = gameContainer.clientHeight * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        let gameState = 'start';
+        let currentLevel = 1;
+        let score = 0;
+        let timeRemaining = 0;
+        let levelStartTime = 0;
+        let levelTime = 0;
+        let requiredStars = 0;
+        let requiredGates = 0;
+        let highestLevel = localStorage.getItem('flappyHighestLevel') || 1;
+        let highScore = localStorage.getItem('flappyHighScore') || 0;
+        
+        // Level definitions: { time (seconds), stars needed, gates needed }
+        const levels = {
+            1: { time: 30, stars: 3, gates: 5 },
+            2: { time: 35, stars: 5, gates: 8 },
+            3: { time: 40, stars: 7, gates: 10 },
+            4: { time: 40, stars: 8, gates: 12 },
+            5: { time: 45, stars: 10, gates: 15 },
+            6: { time: 45, stars: 12, gates: 18 },
+            7: { time: 50, stars: 14, gates: 20 },
+            8: { time: 50, stars: 16, gates: 22 },
+            9: { time: 55, stars: 18, gates: 25 },
+            10: { time: 60, stars: 20, gates: 30 }
+        };
+        let bestTimes = {
+            10: localStorage.getItem('flappyBest10') || null,
+            20: localStorage.getItem('flappyBest20') || null,
+            30: localStorage.getItem('flappyBest30') || null
+        };
+        highScoreDisplay.textContent = `Best: ${highScore}`;
+
+        const cat = {
+            x: 80, y: 0, width: 36, height: 32,
+            velocity: 0, gravity: 0.38, jump: -6.8,
+            frame: 0
+        };
+
+        // Pink trail
+        let trail = [];
+        const trailColors = ['#ffb6c1', '#ff99aa', '#ff7799', '#ff5588', '#ff3377'];
+
+        let pipes = [];
+        const pipeWidth = 72;
+        const pipeGap = 145;
+        let pipeTimer = 0;
+        const pipeInterval = 75;
+        const pipeSpeed = 4;
+
+        let particles = [];
+        let bgStars = [];
+        let collectibleStars = [];
+        let starScore = 0;
+        let gameWidth, gameHeight;
+
+        function updateDimensions() {
+            gameWidth = gameContainer.clientWidth;
+            gameHeight = gameContainer.clientHeight;
+            cat.y = gameHeight / 2;
+            
+            if (bgStars.length === 0) {
+                for (let i = 0; i < 50; i++) {
+                    bgStars.push({
+                        x: Math.random() * gameWidth,
+                        y: Math.random() * (gameHeight - 100),
+                        size: Math.random() < 0.3 ? PIXEL * 2 : PIXEL,
+                        twinkle: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+        }
+        updateDimensions();
+
+        function formatTime(ms) {
+            const totalSeconds = ms / 1000;
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `${minutes}:${seconds.toFixed(2).padStart(5, '0')}`;
+        }
+
+        function drawBlock(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.floor(x / PIXEL) * PIXEL, Math.floor(y / PIXEL) * PIXEL, 
+                        Math.floor(w / PIXEL) * PIXEL, Math.floor(h / PIXEL) * PIXEL);
+        }
+
+        function drawSky() {
+            drawBlock(0, 0, gameWidth, gameHeight * 0.2, '#0a0a20');
+            drawBlock(0, gameHeight * 0.2, gameWidth, gameHeight * 0.2, '#0f1030');
+            drawBlock(0, gameHeight * 0.4, gameWidth, gameHeight * 0.2, '#151540');
+            drawBlock(0, gameHeight * 0.6, gameWidth, gameHeight * 0.4, '#1a1a50');
+            
+            for (const star of bgStars) {
+                star.twinkle += 0.05;
+                const brightness = 0.5 + Math.sin(star.twinkle) * 0.5;
+                if (brightness > 0.3) {
+                    const color = brightness > 0.8 ? '#FFFFFF' : '#AAAACC';
+                    drawBlock(star.x, star.y, star.size, star.size, color);
+                }
+            }
+            
+            const moonX = gameWidth - 70;
+            const moonY = 60;
+            drawBlock(moonX - 8, moonY - 8, 56, 56, '#223355');
+            drawBlock(moonX, moonY, 40, 40, '#FFFFEE');
+            drawBlock(moonX + 4, moonY + 4, 32, 32, '#FFFFDD');
+            drawBlock(moonX + 8, moonY + 12, 8, 8, '#DDDDBB');
+            drawBlock(moonX + 20, moonY + 8, 6, 6, '#DDDDBB');
+            drawBlock(moonX + 16, moonY + 24, 10, 8, '#DDDDBB');
+        }
+
+        function drawCityscape() {
+            const buildingColor = '#0a0a18';
+            const windowColor = '#FFD700';
+            
+            const buildings = [
+                {x: 0, w: 40, h: 100},
+                {x: 35, w: 30, h: 140},
+                {x: 60, w: 50, h: 80},
+                {x: 100, w: 35, h: 160},
+                {x: 130, w: 45, h: 110},
+                {x: 165, w: 30, h: 130},
+                {x: 190, w: 55, h: 90},
+                {x: 235, w: 40, h: 150},
+                {x: 270, w: 35, h: 100},
+                {x: 295, w: 50, h: 170},
+                {x: 340, w: 40, h: 120},
+                {x: 375, w: 30, h: 95},
+            ];
+            
+            for (const b of buildings) {
+                const baseY = gameHeight - 80 - b.h;
+                drawBlock(b.x, baseY, b.w, b.h, buildingColor);
+                
+                for (let wy = baseY + 8; wy < gameHeight - 90; wy += 16) {
+                    for (let wx = b.x + 6; wx < b.x + b.w - 8; wx += 12) {
+                        if (Math.sin(wx * wy * 0.1) > 0) {
+                            drawBlock(wx, wy, 6, 8, windowColor);
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawGround() {
+            drawBlock(0, gameHeight - 80, gameWidth, 24, '#1a3d1a');
+            drawBlock(0, gameHeight - 76, gameWidth, 4, '#2d5a2d');
+            
+            for (let x = 0; x < gameWidth; x += PIXEL * 6) {
+                drawBlock(x, gameHeight - 84, PIXEL, PIXEL * 2, '#2d5a2d');
+            }
+            
+            drawBlock(0, gameHeight - 56, gameWidth, 56, '#1a1a10');
+            drawBlock(0, gameHeight - 56, gameWidth, 8, '#2a2a18');
+            
+            for (let x = 0; x < gameWidth; x += PIXEL * 10) {
+                drawBlock(x, gameHeight - 40, PIXEL * 2, PIXEL * 2, '#0f0f08');
+            }
+        }
+
+        function drawPinkTrail() {
+            // Add current position to trail
+            if (gameState === 'playing') {
+                trail.unshift({ x: cat.x - 5, y: cat.y + cat.height / 2 + 4 });
+                if (trail.length > 20) trail.pop();
+            }
+            
+            // Draw pink trail directly behind cat
+            for (let i = trail.length - 1; i >= 0; i--) {
+                const t = trail[i];
+                const alpha = 0.6 - (i / trail.length) * 0.5;
+                const width = 18 - (i / trail.length) * 10;
+                
+                for (let c = 0; c < trailColors.length; c++) {
+                    ctx.fillStyle = trailColors[c];
+                    ctx.globalAlpha = alpha;
+                    const stripeHeight = 3;
+                    const yOffset = (c - trailColors.length / 2) * stripeHeight;
+                    ctx.beginPath();
+                    ctx.roundRect(t.x - width - i * 4, t.y + yOffset, width, stripeHeight, 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawSmoothCat() {
+            const cx = Math.floor(cat.x / PIXEL) * PIXEL;
+            const cy = Math.floor(cat.y / PIXEL) * PIXEL;
+            const P = PIXEL;
+            
+            cat.frame += 0.15;
+            const bounce = Math.floor(Math.sin(cat.frame * 4) * 2 / PIXEL) * PIXEL;
+            const pawFrame = Math.floor(cat.frame * 2) % 2;
+
+            // === KAWAII PIXEL CAT ===
+            
+            // Tail - wavy
+            const tailWave = Math.floor(Math.sin(cat.frame * 5) * 2) * P;
+            drawBlock(cx - P*2, cy + bounce + P*3 + tailWave, P*2, P*2, '#b0b0b0');
+            drawBlock(cx - P*4, cy + bounce + P*2 + tailWave, P*2, P*2, '#b0b0b0');
+            drawBlock(cx - P*5, cy + bounce + P*1 + tailWave, P*2, P*2, '#c8c8c8');
+            
+            // Body - main
+            drawBlock(cx, cy + bounce + P*1, P*8, P*6, '#b0b0b0');
+            drawBlock(cx + P*1, cy + bounce, P*6, P*8, '#b0b0b0');
+            
+            // Body highlight
+            drawBlock(cx + P*1, cy + bounce + P*1, P*5, P*3, '#c8c8c8');
+            
+            // Belly
+            drawBlock(cx + P*2, cy + bounce + P*5, P*4, P*2, '#e8e0d8');
+            
+            // Stripes
+            drawBlock(cx + P*2, cy + bounce + P*1, P*1, P*2, '#909090');
+            drawBlock(cx + P*4, cy + bounce, P*1, P*2, '#909090');
+            drawBlock(cx + P*6, cy + bounce + P*1, P*1, P*2, '#909090');
+            
+            // === EARS ===
+            // Left ear
+            drawBlock(cx + P*1, cy + bounce - P*1, P*2, P*2, '#b0b0b0');
+            drawBlock(cx + P*1, cy + bounce - P*2, P*1, P*1, '#b0b0b0');
+            drawBlock(cx + P*2, cy + bounce - P*1, P*1, P*1, '#ffb6c1');
+            
+            // Right ear
+            drawBlock(cx + P*5, cy + bounce - P*1, P*2, P*2, '#b0b0b0');
+            drawBlock(cx + P*6, cy + bounce - P*2, P*1, P*1, '#b0b0b0');
+            drawBlock(cx + P*5, cy + bounce - P*1, P*1, P*1, '#ffb6c1');
+            
+            // === KAWAII FACE ===
+            // Big eyes - white
+            drawBlock(cx + P*1, cy + bounce + P*2, P*3, P*3, '#FFFFFF');
+            drawBlock(cx + P*5, cy + bounce + P*2, P*3, P*3, '#FFFFFF');
+            
+            // Pupils
+            drawBlock(cx + P*2, cy + bounce + P*3, P*2, P*2, '#2a2a2a');
+            drawBlock(cx + P*6, cy + bounce + P*3, P*2, P*2, '#2a2a2a');
+            
+            // Eye sparkles!
+            drawBlock(cx + P*1, cy + bounce + P*2, P*1, P*1, '#FFFFFF');
+            drawBlock(cx + P*5, cy + bounce + P*2, P*1, P*1, '#FFFFFF');
+            
+            // Rosy cheeks!
+            drawBlock(cx - P*1, cy + bounce + P*4, P*2, P*2, '#ffb6c1');
+            drawBlock(cx + P*8, cy + bounce + P*4, P*2, P*2, '#ffb6c1');
+            
+            // Pink nose
+            drawBlock(cx + P*4, cy + bounce + P*5, P*1, P*1, '#ff8888');
+            
+            // Mouth :3
+            drawBlock(cx + P*3, cy + bounce + P*6, P*1, P*1, '#555555');
+            drawBlock(cx + P*5, cy + bounce + P*6, P*1, P*1, '#555555');
+            
+            // Whiskers
+            drawBlock(cx - P*2, cy + bounce + P*3, P*2, P*1, '#888888');
+            drawBlock(cx - P*2, cy + bounce + P*5, P*2, P*1, '#888888');
+            drawBlock(cx + P*9, cy + bounce + P*3, P*2, P*1, '#888888');
+            drawBlock(cx + P*9, cy + bounce + P*5, P*2, P*1, '#888888');
+            
+            // === LEGS - animated ===
+            if (pawFrame === 0) {
+                drawBlock(cx + P*1, cy + bounce + P*7, P*2, P*2, '#b0b0b0');
+                drawBlock(cx + P*5, cy + bounce + P*8, P*2, P*2, '#b0b0b0');
+                // Toe beans
+                drawBlock(cx + P*1, cy + bounce + P*8, P*1, P*1, '#ffb6c1');
+                drawBlock(cx + P*5, cy + bounce + P*9, P*1, P*1, '#ffb6c1');
+            } else {
+                drawBlock(cx + P*1, cy + bounce + P*8, P*2, P*2, '#b0b0b0');
+                drawBlock(cx + P*5, cy + bounce + P*7, P*2, P*2, '#b0b0b0');
+                // Toe beans
+                drawBlock(cx + P*1, cy + bounce + P*9, P*1, P*1, '#ffb6c1');
+                drawBlock(cx + P*5, cy + bounce + P*8, P*1, P*1, '#ffb6c1');
+            }
+        }
+
+        function drawPipe(pipe) {
+            const px = Math.floor(pipe.x / PIXEL) * PIXEL;
+            const capH = 32;
+            const capExtra = 12;
+            
+            drawBlock(px, 0, pipeWidth, pipe.topHeight - capH, '#1B5E20');
+            drawBlock(px + 8, 0, 12, pipe.topHeight - capH, '#2E7D32');
+            drawBlock(px + pipeWidth - 12, 0, 12, pipe.topHeight - capH, '#0D3610');
+            
+            drawBlock(px - capExtra, pipe.topHeight - capH, pipeWidth + capExtra * 2, capH, '#2E7D32');
+            drawBlock(px - capExtra + 4, pipe.topHeight - capH + 4, pipeWidth + capExtra * 2 - 8, 8, '#43A047');
+            drawBlock(px - capExtra, pipe.topHeight - 8, pipeWidth + capExtra * 2, 8, '#1B5E20');
+            drawBlock(px - capExtra, pipe.topHeight - capH, pipeWidth + capExtra * 2, 4, '#0D3610');
+            drawBlock(px - capExtra, pipe.topHeight - 4, pipeWidth + capExtra * 2, 4, '#0D3610');
+
+            drawBlock(px, pipe.bottomY + capH, pipeWidth, gameHeight - pipe.bottomY - capH, '#1B5E20');
+            drawBlock(px + 8, pipe.bottomY + capH, 12, gameHeight - pipe.bottomY - capH, '#2E7D32');
+            drawBlock(px + pipeWidth - 12, pipe.bottomY + capH, 12, gameHeight - pipe.bottomY - capH, '#0D3610');
+            
+            drawBlock(px - capExtra, pipe.bottomY, pipeWidth + capExtra * 2, capH, '#2E7D32');
+            drawBlock(px - capExtra + 4, pipe.bottomY + capH - 12, pipeWidth + capExtra * 2 - 8, 8, '#43A047');
+            drawBlock(px - capExtra, pipe.bottomY, pipeWidth + capExtra * 2, 8, '#1B5E20');
+            drawBlock(px - capExtra, pipe.bottomY, pipeWidth + capExtra * 2, 4, '#0D3610');
+            drawBlock(px - capExtra, pipe.bottomY + capH - 4, pipeWidth + capExtra * 2, 4, '#0D3610');
+        }
+
+        function spawnCollectibleStar(pipeX, gapTop, gapBottom) {
+            // Spawn a star in the gap between pipes
+            if (Math.random() < 0.6) { // 60% chance to spawn a star
+                const starY = gapTop + (gapBottom - gapTop) / 2 + (Math.random() - 0.5) * 40;
+                collectibleStars.push({
+                    x: pipeX + pipeWidth + 40 + Math.random() * 60,
+                    y: starY,
+                    size: 20,
+                    collected: false,
+                    rotation: 0,
+                    sparkle: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function drawCollectibleStars() {
+            for (const star of collectibleStars) {
+                if (star.collected) continue;
+                
+                star.rotation += 0.05;
+                star.sparkle += 0.1;
+                
+                const cx = star.x;
+                const cy = star.y;
+                const sparkle = 0.8 + Math.sin(star.sparkle) * 0.2;
+                
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(star.rotation);
+                ctx.scale(sparkle, sparkle);
+                
+                // Star glow
+                ctx.fillStyle = 'rgba(255, 255, 100, 0.3)';
+                ctx.beginPath();
+                ctx.arc(0, 0, star.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw pixel star shape
+                const P = 4;
+                ctx.fillStyle = '#FFD700';
+                // Center
+                drawBlockAt(0 - P*2, 0 - P, P*4, P*2);
+                drawBlockAt(0 - P, 0 - P*2, P*2, P*4);
+                // Points
+                drawBlockAt(0 - P, 0 - P*3, P*2, P);
+                drawBlockAt(0 - P, 0 + P*2, P*2, P);
+                drawBlockAt(0 - P*3, 0 - P, P, P*2);
+                drawBlockAt(0 + P*2, 0 - P, P, P*2);
+                // Diagonals
+                drawBlockAt(0 - P*2, 0 - P*2, P, P);
+                drawBlockAt(0 + P, 0 - P*2, P, P);
+                drawBlockAt(0 - P*2, 0 + P, P, P);
+                drawBlockAt(0 + P, 0 + P, P, P);
+                
+                // Highlight
+                ctx.fillStyle = '#FFFF88';
+                drawBlockAt(0 - P, 0 - P, P, P);
+                
+                ctx.restore();
+            }
+        }
+        
+        function drawBlockAt(x, y, w, h) {
+            ctx.fillRect(x, y, w, h);
+        }
+
+        function checkStarCollection() {
+            for (const star of collectibleStars) {
+                if (star.collected) continue;
+                
+                // Check collision with cat
+                const dx = (cat.x + cat.width / 2) - star.x;
+                const dy = (cat.y + cat.height / 2) - star.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < star.size + 15) {
+                    star.collected = true;
+                    starScore++;
+                    starCountDisplay.textContent = '★ ' + starScore + '/' + requiredStars;
+                    updateGoalDisplay();
+                    playSound('score');
+                    createParticles(star.x, star.y, '#FFD700');
+                    createParticles(star.x, star.y, '#FFFF88');
+                }
+            }
+            
+            // Remove collected/offscreen stars
+            for (let i = collectibleStars.length - 1; i >= 0; i--) {
+                if (collectibleStars[i].x < -50 || collectibleStars[i].collected) {
+                    if (collectibleStars[i].collected) continue; // Keep for a moment
+                    collectibleStars.splice(i, 1);
+                }
+            }
+            // Clean up collected stars after delay
+            collectibleStars = collectibleStars.filter(s => !s.collected || s.x > -50);
+        }
+
+        function spawnPipe() {
+            const minH = 80, maxH = gameHeight - pipeGap - minH - 80;
+            const topH = Math.floor((Math.random() * (maxH - minH) + minH) / PIXEL) * PIXEL;
+            
+            // Determine pipe movement type
+            const moveType = Math.random();
+            let verticalSpeed = 0;
+            let horizontalSpeed = 0;
+            let verticalRange = 0;
+            
+            if (moveType < 0.35) {
+                // Vertical moving pipe (35% chance) - slower and smaller range
+                verticalSpeed = 0.5 + Math.random() * 0.8;
+                verticalRange = 20 + Math.random() * 25;
+            } else if (moveType < 0.45) {
+                // Horizontal moving pipe (10% chance)
+                horizontalSpeed = 0.5 + Math.random() * 0.5;
+            }
+            
+            pipes.push({ 
+                x: gameWidth, 
+                topHeight: topH, 
+                baseTopHeight: topH,
+                bottomY: topH + pipeGap, 
+                passed: false,
+                verticalSpeed: verticalSpeed,
+                verticalRange: verticalRange,
+                verticalOffset: 0,
+                verticalDir: 1,
+                horizontalSpeed: horizontalSpeed,
+                horizontalDir: 1,
+                horizontalOffset: 0,
+                time: 0
+            });
+            
+            // Spawn collectible star in the gap
+            spawnCollectibleStar(gameWidth, topH, topH + pipeGap);
+        }
+
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 1,
+                    color: color || '#FFEB3B',
+                    size: PIXEL * 2
+                });
+            }
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.3;
+                p.life -= 0.03;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function drawParticles() {
+            for (const p of particles) {
+                if (p.life > 0) {
+                    ctx.globalAlpha = p.life;
+                    drawBlock(p.x, p.y, p.size, p.size, p.color);
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function showScorePop(x, y) {
+            const pop = document.createElement('div');
+            pop.className = 'score-pop';
+            pop.textContent = '+1';
+            pop.style.left = (x / gameWidth * 100) + '%';
+            pop.style.top = (y / gameHeight * 100) + '%';
+            gameContainer.appendChild(pop);
+            setTimeout(() => pop.remove(), 500);
+        }
+
+        function checkCollision() {
+            if (cat.y + cat.height > gameHeight - 80 || cat.y < 0) return true;
+            for (const pipe of pipes) {
+                if (cat.x + cat.width - 8 > pipe.x && cat.x + 10 < pipe.x + pipeWidth) {
+                    if (cat.y + 4 < pipe.topHeight || cat.y + cat.height - 4 > pipe.bottomY) return true;
+                }
+            }
+            return false;
+        }
+
+        function update() {
+            if (gameState !== 'playing') return;
+
+            cat.velocity += cat.gravity;
+            cat.velocity = Math.max(Math.min(cat.velocity, 12), -12);
+            cat.y += cat.velocity;
+
+            // Update timer
+            timeRemaining = levelTime - (Date.now() - levelStartTime);
+            if (timeRemaining <= 0) {
+                timeRemaining = 0;
+                gameOver();
+                return;
+            }
+            timerDisplay.textContent = formatTimeShort(timeRemaining);
+            if (timeRemaining < 10000) {
+                timerDisplay.classList.add('warning');
+            }
+            
+            // Check level completion
+            if (starScore >= requiredStars && score >= requiredGates) {
+                levelComplete();
+                return;
+            }
+            
+            pipeTimer++;
+            if (pipeTimer >= pipeInterval) { spawnPipe(); pipeTimer = 0; }
+
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                const pipe = pipes[i];
+                pipe.x -= pipeSpeed;
+                pipe.time += 0.05;
+                
+                // Vertical movement
+                if (pipe.verticalSpeed > 0) {
+                    pipe.verticalOffset += pipe.verticalSpeed * pipe.verticalDir;
+                    if (Math.abs(pipe.verticalOffset) > pipe.verticalRange) {
+                        pipe.verticalDir *= -1;
+                    }
+                    pipe.topHeight = pipe.baseTopHeight + pipe.verticalOffset;
+                    pipe.bottomY = pipe.topHeight + pipeGap;
+                    
+                    // Clamp to screen bounds - keep pipes in comfortable range
+                    if (pipe.topHeight < 100) {
+                        pipe.topHeight = 100;
+                        pipe.bottomY = pipe.topHeight + pipeGap;
+                        pipe.verticalDir = 1;
+                    }
+                    if (pipe.bottomY > gameHeight - 120) {
+                        pipe.bottomY = gameHeight - 120;
+                        pipe.topHeight = pipe.bottomY - pipeGap;
+                        pipe.verticalDir = -1;
+                    }
+                }
+                
+                // Horizontal movement (back and forth)
+                if (pipe.horizontalSpeed > 0) {
+                    pipe.horizontalOffset += pipe.horizontalSpeed * pipe.horizontalDir;
+                    if (Math.abs(pipe.horizontalOffset) > 30) {
+                        pipe.horizontalDir *= -1;
+                    }
+                    pipe.x += pipe.horizontalSpeed * pipe.horizontalDir;
+                }
+                
+                if (!pipe.passed && pipe.x + pipeWidth < cat.x) {
+                    pipe.passed = true;
+                    score++;
+                    scoreDisplay.textContent = score;
+                    updateGoalDisplay();
+                    playSound('score');
+                    createParticles(cat.x + cat.width, cat.y, '#FFEB3B');
+                    showScorePop(cat.x, cat.y - 30);
+                }
+                if (pipe.x + pipeWidth < -50) pipes.splice(i, 1);
+            }
+
+            // Move collectible stars
+            for (const star of collectibleStars) {
+                star.x -= pipeSpeed;
+            }
+            checkStarCollection();
+            
+            updateParticles();
+            if (checkCollision()) gameOver();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, gameWidth, gameHeight);
+            drawSky();
+            drawCityscape();
+            for (const pipe of pipes) drawPipe(pipe);
+            drawCollectibleStars();
+            drawParticles();
+            drawGround();
+            drawPinkTrail();
+            drawSmoothCat();
+        }
+
+        function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+
+        function startGame(level) {
+            initAudio();
+            currentLevel = level;
+            gameState = 'playing';
+            score = 0;
+            starScore = 0;
+            
+            // Get level requirements
+            const levelData = levels[level] || levels[10];
+            levelTime = levelData.time * 1000;
+            requiredStars = levelData.stars;
+            requiredGates = levelData.gates;
+            levelStartTime = Date.now();
+            timeRemaining = levelTime;
+            
+            scoreDisplay.textContent = '0';
+            starCountDisplay.textContent = '★ 0/' + requiredStars;
+            timerDisplay.textContent = formatTimeShort(levelTime);
+            timerDisplay.classList.remove('warning');
+            levelDisplay.textContent = 'Level ' + level;
+            goalDisplay.textContent = 'Stars: 0/' + requiredStars + ' | Gates: 0/' + requiredGates;
+            
+            cat.y = gameHeight / 2;
+            cat.velocity = 0;
+            cat.frame = 0;
+            trail = [];
+            pipes = [];
+            particles = [];
+            collectibleStars = [];
+            pipeTimer = 0;
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            timerDisplay.style.display = 'block';
+            goalDisplay.style.display = 'block';
+            levelDisplay.style.display = 'block';
+            
+            flap();
+        }
+        
+        function formatTimeShort(ms) {
+            const totalSeconds = Math.ceil(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return minutes + ':' + seconds.toString().padStart(2, '0');
+        }
+
+        function updateGoalDisplay() {
+            const starsOk = starScore >= requiredStars ? '✓' : '';
+            const gatesOk = score >= requiredGates ? '✓' : '';
+            goalDisplay.textContent = 'Stars: ' + starScore + '/' + requiredStars + starsOk + ' | Gates: ' + score + '/' + requiredGates + gatesOk;
+        }
+        
+        function levelComplete() {
+            gameState = 'levelcomplete';
+            playSound('victory');
+            trail = [];
+            
+            // Save highest level
+            if (currentLevel >= highestLevel) {
+                highestLevel = currentLevel + 1;
+                localStorage.setItem('flappyHighestLevel', highestLevel);
+            }
+            
+            // Show level complete
+            finalScoreDisplay.textContent = 'Level ' + currentLevel + ' Complete!';
+            highScoreDisplay.textContent = 'Time left: ' + formatTimeShort(timeRemaining);
+            document.querySelector('#gameOver h1').textContent = 'LEVEL COMPLETE!';
+            document.querySelector('#gameOver h1').style.color = '#4ade80';
+            document.querySelector('#gameOver p').textContent = 'Tap for Level ' + (currentLevel + 1);
+            gameOverScreen.style.display = 'block';
+        }
+        
+        function gameOver() {
+            gameState = 'gameover';
+            playSound('hit');
+            trail = [];
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('flappyHighScore', highScore);
+            }
+            document.querySelector('#gameOver h1').textContent = 'GAME OVER';
+            document.querySelector('#gameOver h1').style.color = '#ff6b6b';
+            document.querySelector('#gameOver p').textContent = 'Tap to Restart';
+            highScoreDisplay.textContent = 'Stars: ' + starScore + '/' + requiredStars + ' | Gates: ' + score + '/' + requiredGates;
+            finalScoreDisplay.textContent = 'Level ' + currentLevel;
+            gameOverScreen.style.display = 'block';
+        }
+
+        function victory() {
+            gameState = 'victory';
+            playSound('victory');
+            trail = [];
+            
+            const finalTime = elapsedTime;
+            finalTimeDisplay.textContent = formatTime(finalTime);
+            
+            const bestKey = `flappyBest${targetGates}`;
+            const currentBest = bestTimes[targetGates];
+            let isNewRecord = false;
+            
+            if (!currentBest || finalTime < parseFloat(currentBest)) {
+                bestTimes[targetGates] = finalTime;
+                localStorage.setItem(bestKey, finalTime);
+                isNewRecord = true;
+            }
+            
+            if (bestTimes[targetGates]) {
+                bestTimeDisplay.textContent = `Best: ${formatTime(parseFloat(bestTimes[targetGates]))}`;
+            } else {
+                bestTimeDisplay.textContent = 'Best: --';
+            }
+            
+            newRecordDisplay.style.display = isNewRecord ? 'block' : 'none';
+            victoryScreen.style.display = 'block';
+            gameOverScreen.style.display = 'none';
+        }
+
+        function flap() {
+            if (gameState === 'playing') {
+                cat.velocity = cat.jump;
+                playSound('jump');
+                createParticles(cat.x, cat.y + cat.height, '#FF9999');
+            }
+        }
+
+        function handleInput(e) {
+            if (e && e.target && e.target.classList && e.target.classList.contains('mode-btn')) return;
+            
+            if (gameState === 'start') return;
+            if (gameState === 'levelcomplete') {
+                // Start next level
+                const nextLevel = Math.min(currentLevel + 1, 10);
+                gameOverScreen.style.display = 'none';
+                document.querySelector('#gameOver h1').textContent = 'GAME OVER';
+                document.querySelector('#gameOver h1').style.color = '#ff6b6b';
+                document.querySelector('#gameOver p').textContent = 'Tap to Restart';
+                startGame(nextLevel);
+            } else if (gameState === 'gameover') {
+                startScreen.style.display = 'block';
+                gameOverScreen.style.display = 'none';
+                document.querySelector('#gameOver h1').textContent = 'GAME OVER';
+                document.querySelector('#gameOver h1').style.color = '#ff6b6b';
+                document.querySelector('#gameOver p').textContent = 'Tap to Restart';
+                gameState = 'start';
+            } else {
+                flap();
+            }
+        }
+
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleInput(e); });
+        canvas.addEventListener('click', handleInput);
+        document.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); handleInput(); } });
+        document.addEventListener('dblclick', (e) => e.preventDefault());
+
+        window.startGame = startGame;
+
+        gameLoop();
+    </script>
+</body>
+</html>
